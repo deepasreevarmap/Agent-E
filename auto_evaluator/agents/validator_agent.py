@@ -48,17 +48,27 @@ def validator_agent(state: EvaluationState) -> EvaluationState:
             resolved_url,
             timeout=timeout_seconds,
             allow_redirects=True,
-            headers={"User-Agent": "auto-evaluator/1.0"},
+            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"},
         )
         if response.status_code >= 400:
-            result["remark"] = "Submission link not accessible"
+            result["remark"] = f"Submission link not accessible (HTTP {response.status_code})"
         elif submission_type == "other":
-            result["remark"] = "Submission link not accessible"
+            result["remark"] = "Submission link not accessible (Unsupported link type)"
         else:
-            result["valid"] = True
-            result["validation_status"] = "valid"
-            result["remark"] = "Link is reachable"
+            # Additional check for notebooks/code: if it's HTML, it's likely a login or preview page
+            content_type = response.headers.get("Content-Type", "").lower()
+            if "text/html" in content_type or response.text.strip().startswith("<!DOCTYPE html"):
+                if submission_type in {"colab", "drive", "github"}:
+                    result["remark"] = "Link points to a web page instead of the raw file. Ensure the file is shared as 'Anyone with the link can view'."
+                else:
+                    result["valid"] = True
+                    result["validation_status"] = "valid"
+                    result["remark"] = "Link is reachable"
+            else:
+                result["valid"] = True
+                result["validation_status"] = "valid"
+                result["remark"] = "Link is reachable"
     except Exception as exc:
-        result["remark"] = f"Submission link not accessible: {exc}"
+        result["remark"] = f"Submission link not accessible: {type(exc).__name__} - {str(exc)}"
     state["validation_result"] = result
     return state

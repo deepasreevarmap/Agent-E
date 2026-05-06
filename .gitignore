@@ -1,0 +1,22 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Environments
+.env
+.venv
+env/
+venv/
+ENV/
+env.bak/
+venv.bak/
+
+# Project specific
+list_models.py
+test_llm.py
+test_old_sdk.py
+output.xlsx
+temp/
+auto_eval_preview_*/
+auto_eval_run_*/

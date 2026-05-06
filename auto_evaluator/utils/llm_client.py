@@ -40,11 +40,25 @@ class LLMClient:
                 "google.genai is not installed. Install the google-genai package to use Gemini."
             ) from exc
         client = genai.Client(api_key=self.config.google_api_key)
-        model = client.models.generate_content(
+        response = client.models.generate_content(
             model=self.config.google_model,
             contents=prompt,
         )
-        return json.loads(model.text)
+        text = response.text or ""
+        # Clean up common LLM markdown formatting
+        text = text.strip()
+        if text.startswith("```json"):
+            text = text[7:]
+        elif text.startswith("```"):
+            text = text[3:]
+        if text.endswith("```"):
+            text = text[:-3]
+        text = text.strip()
+        
+        if not text:
+            raise ValueError("LLM returned an empty response.")
+            
+        return json.loads(text)
 
     def call_json(self, prompt: str, fallback: dict[str, Any]) -> dict[str, Any]:
         if self.config.llm_force_fallback:

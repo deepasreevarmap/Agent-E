@@ -11,7 +11,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlparse
 from difflib import SequenceMatcher
 
-import fitz
+import pymupdf as fitz
 import nbformat
 import pandas as pd
 import requests
@@ -220,8 +220,8 @@ def build_colab_download_url(url: str) -> str:
         if "/github/" in url:
             suffix = url.split("/github/", 1)[1]
             return f"https://raw.githubusercontent.com/{suffix.replace('/blob/', '/')}"
-        if "drive/" in url:
-            file_id_match = re.search(r"/d/([A-Za-z0-9_-]+)", url)
+        if "drive/" in url or "fileId=" in url:
+            file_id_match = re.search(r"(?:/(?:d|drive)/|fileId=)([A-Za-z0-9_-]+)", url)
             if file_id_match:
                 file_id = file_id_match.group(1)
                 return f"https://drive.google.com/uc?export=download&id={file_id}"
@@ -235,14 +235,20 @@ def build_drive_download_url(url: str) -> str:
     query = parse_qs(parsed.query)
     if "id" in query:
         return f"https://drive.google.com/uc?export=download&id={query['id'][0]}"
-    file_id_match = re.search(r"/d/([A-Za-z0-9_-]+)", url)
+    file_id_match = re.search(r"(?:/(?:d|drive)/|fileId=)([A-Za-z0-9_-]+)", url)
     if file_id_match:
         return f"https://drive.google.com/uc?export=download&id={file_id_match.group(1)}"
     return url
 
 
 def extract_notebook_cells(raw_bytes: bytes) -> str:
-    notebook = nbformat.read(io.StringIO(raw_bytes.decode("utf-8", errors="ignore")), as_version=4)
+    content = raw_bytes.decode("utf-8", errors="ignore").strip()
+    if content.startswith("<!DOCTYPE html") or content.startswith("<html"):
+        raise ValueError("Received HTML instead of a notebook. The link might be private or invalid.")
+    if not content.startswith("{"):
+        raise ValueError("Content does not appear to be a valid JSON notebook.")
+    
+    notebook = nbformat.read(io.StringIO(content), as_version=4)
     cells: list[str] = []
     for cell in notebook.cells:
         if cell.cell_type == "code":
